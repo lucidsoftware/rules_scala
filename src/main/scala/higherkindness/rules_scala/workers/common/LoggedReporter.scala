@@ -15,6 +15,17 @@ class LoggedReporter(logger: Logger, versionString: String) extends SbtLoggedRep
     if (shouldEnhanceMessage) colorFunction(formattedProblem) else formattedProblem
   }
 
+  /**
+   * Zinc's [[SbtLoggedReporter]] displays only the first warning or error at each position. The compiler already
+   * suppresses redundant diagnostics itself (unless `-Yshow-suppressed-errors` is passed), so this displays every
+   * diagnostic the compiler reports, even when several share a position.
+   */
+  override def log(problem: Problem): Unit = {
+    super.log(problem)
+
+    positions.clear()
+  }
+
   override protected def logError(problem: Problem): Unit = {
     logger.error(() => doLog(problem, Color.Error))
   }

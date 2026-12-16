@@ -11,6 +11,7 @@ import xsbti.api.{ClassLike, DependencyContext}
 import xsbti.compile.analysis.ReadSourceInfos
 
 case class AnnexAnalysis(
+  excludedDependencyContexts: Set[DependencyContext],
   apis: ArrayBuffer[ClassLike] = ArrayBuffer.empty,
   mainClasses: ArrayBuffer[String] = ArrayBuffer.empty,
   usedJars: ArrayBuffer[Path] = ArrayBuffer.empty,
@@ -25,7 +26,9 @@ case class AnnexAnalysis(
       fromClassName: String,
       fromSourceFile: File,
       context: DependencyContext,
-    ): Unit = usedJars += onBinaryEntry.toPath
+    ): Unit = if (!excludedDependencyContexts.contains(context)) {
+      usedJars += onBinaryEntry.toPath
+    }
 
     override def binaryDependency(
       onBinaryEntry: Path,
@@ -33,7 +36,9 @@ case class AnnexAnalysis(
       fromClassName: String,
       fromSourceFile: VirtualFileRef,
       context: DependencyContext,
-    ): Unit = usedJars += onBinaryEntry
+    ): Unit = if (!excludedDependencyContexts.contains(context)) {
+      usedJars += onBinaryEntry
+    }
 
     override def classDependency(onClassName: String, sourceClassName: String, context: DependencyContext): Unit = {}
     override def classesInOutputJar(): java.util.Set[String] = java.util.Collections.emptySet()

@@ -8,6 +8,7 @@ import java.util.Collections
 import net.sourceforge.argparse4j.impl.Arguments as ArgumentsImpl
 import net.sourceforge.argparse4j.inf.{ArgumentParser, Namespace}
 import scala.jdk.CollectionConverters.*
+import xsbti.api.DependencyContext
 
 class CommonArguments private (
   val compilerBridge: Path,
@@ -27,6 +28,7 @@ class CommonArguments private (
   val compilerOptionsReferencingPaths: List[String],
   val classpath: List[Path],
   val debug: Boolean,
+  val excludedDependencyContexts: Set[DependencyContext],
   val javaCompilerOptions: Array[String],
   val label: String,
   val logLevel: LogLevel,
@@ -117,6 +119,13 @@ object CommonArguments {
       .`type`(ArgumentsImpl.booleanType)
       .setDefault_(false)
     parser
+      .addArgument("--excluded_dependency_contexts")
+      .help("Dependency contexts whose dependencies aren't considered used")
+      .metavar("context")
+      .nargs("*")
+      .choices(DependencyContext.values.view.map(_.name).toList.asJava)
+      .setDefault_(Collections.emptyList)
+    parser
       .addArgument("--test_frameworks")
       .help("Class names of sbt.testing.Framework implementations")
       .metavar("class")
@@ -201,6 +210,12 @@ object CommonArguments {
       ),
       classpath = pathResolver.resolve(namespace.getList[Path]("classpath")),
       debug = namespace.getBoolean("debug"),
+      excludedDependencyContexts = namespace
+        .getList[String]("excluded_dependency_contexts")
+        .asScala
+        .view
+        .map(DependencyContext.valueOf)
+        .toSet,
       javaCompilerOptions = namespace.getList[String]("java_compiler_option").asScala.toArray,
       label = namespace.getString("label"),
       logLevel = LogLevel(namespace.getString("log_level")),

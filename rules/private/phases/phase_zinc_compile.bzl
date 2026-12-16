@@ -43,6 +43,7 @@ def phase_zinc_compile(ctx, g):
     args.add_all("--compiler_classpath", g.classpaths.compiler)
     args.add_all("--classpath", g.classpaths.compile)
     args.add_all(common_scalacopts, format_each = "--compiler_option=%s")
+    args.add_all("--excluded_dependency_contexts", toolchain.deps_configuration.exclude_contexts)
     args.add_all(javacopts, format_each = "--java_compiler_option=%s")
     args.add(ctx.label, format = "--label=%s")
     args.add("--main_manifest", mains_file)

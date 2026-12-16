@@ -33,6 +33,7 @@ DepsConfiguration = provider(
     doc = "Dependency checking configuration.",
     fields = {
         "direct": "either error or off",
+        "exclude_contexts": "the names of the `xsbti.api.DependencyContext`s whose dependencies aren't considered used",
         "used": "either error or off",
         "worker": "the worker label for checking used/unused deps",
     },

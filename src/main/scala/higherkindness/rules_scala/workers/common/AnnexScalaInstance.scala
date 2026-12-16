@@ -255,7 +255,7 @@ object AnnexScalaInstance {
   private final def isScala3CompilerJar(jar: File): Boolean = {
     val jarName = FileUtil.getNameWithoutRulesJvmExternalStampPrefix(jar)
     jarName.startsWith("scala3-compiler") || jarName.startsWith("scala3-interfaces") ||
-    jarName.startsWith("tasty-core_3") || jarName.startsWith("scala-asm")
+    jarName.startsWith("tasty-core_3") || jarName.startsWith("scala-asm") || jarName.startsWith("asm-")
   }
 
   private final def isScalaLibraryJar(jar: File): Boolean = {

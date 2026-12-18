@@ -165,6 +165,11 @@ if [[ "$SINGLEJAR" != 1 || "%needs_runfiles%" == 1 ]]; then
                 self="${self%/*}/$readlink"
             fi
         done
+        if [[ -z "$JAVA_RUNFILES" && -f "${RUNFILES_MANIFEST_FILE:-${self}.runfiles_manifest}" ]]; then
+            RUNFILES_MANIFEST_FILE="${RUNFILES_MANIFEST_FILE:-${self}.runfiles_manifest}"
+            JAVA_RUNFILES="${self}.runfiles"
+            RUNFILES_MANIFEST_ONLY=1
+        fi
         if [[ -n "$JAVA_RUNFILES" ]]; then
             export TEST_SRCDIR=${TEST_SRCDIR:-$JAVA_RUNFILES}
         elif [[ -f "${self}_deploy.jar" && "%needs_runfiles%" == 0 ]]; then
@@ -181,15 +186,29 @@ if is_windows; then
 fi
 
 export JAVA_RUNFILES
-export RUNFILES_MANIFEST_FILE="${JAVA_RUNFILES}/MANIFEST"
-export RUNFILES_MANIFEST_ONLY=%runfiles_manifest_only%
+export RUNFILES_MANIFEST_FILE="${RUNFILES_MANIFEST_FILE:-${JAVA_RUNFILES}/MANIFEST}"
+# A manifest-only .runfiles directory may contain just MANIFEST, without repository links.
+# External-only tools need not have a directory for the main workspace.
+if [[ "$RUNFILES_MANIFEST_ONLY" != 1 ]]; then
+    RUNFILES_MANIFEST_ONLY=
+    if [[ -f "$RUNFILES_MANIFEST_FILE" ]]; then
+        RUNFILES_MANIFEST_ONLY=1
+        for runfiles_dir in "$JAVA_RUNFILES"/*/; do
+            if [[ -d "$runfiles_dir" ]]; then
+                RUNFILES_MANIFEST_ONLY=
+                break
+            fi
+        done
+    fi
+fi
+export RUNFILES_MANIFEST_ONLY
 
 if [ -z "$RUNFILES_MANIFEST_ONLY" ]; then
     function rlocation() {
         if [[ "$1" = /* ]]; then
             echo $1
         else
-            echo "$(dirname $RUNFILES_MANIFEST_FILE)/$1"
+            echo "${JAVA_RUNFILES}/$1"
         fi
     }
 else
@@ -243,7 +262,12 @@ else
     # Create the shortest classpath we can, by making it relative if possible.
     RUNPATH="${JAVA_RUNFILES}/%workspace_prefix%"
     RUNPATH="${RUNPATH#$PWD/}"
-    CLASSPATH=%classpath%
+    if [[ -z "$RUNFILES_MANIFEST_ONLY" ]]; then
+        CLASSPATH=%directory_classpath%
+    else
+        # Keep the rlocation assignment for manifest runfiles and tools that parse launchers.
+        CLASSPATH=%classpath%
+    fi
 fi
 
 # Export the locations which will be used to find the location of the classes from the classpath file.
@@ -294,7 +318,7 @@ fi
 
 if (("${#CLASSPATH}" > ${CLASSPATH_LIMIT})); then
     # @argfile syntax is only supported by Java 9+
-    exec $JAVABIN -classpath @<(echo "$CLASSPATH") "${ARGS[@]}"
+    exec "$JAVABIN" -classpath @<(echo "$CLASSPATH") "${ARGS[@]}"
 else
-    exec $JAVABIN -classpath $CLASSPATH "${ARGS[@]}"
+    exec "$JAVABIN" -classpath "$CLASSPATH" "${ARGS[@]}"
 fi

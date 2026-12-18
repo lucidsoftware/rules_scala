@@ -309,7 +309,7 @@ object ZincRunner extends WorkerMain[Unit] {
 
       InterruptUtil.throwIfInterrupted(task.isCancelled)
 
-      val analysis = AnnexAnalysis()
+      val analysis = AnnexAnalysis(workRequest.excludedDependencyContexts)
       val analysisCallback = analysis.getCallback(PlainVirtualFileConverter.converter)
 
       compileScala(

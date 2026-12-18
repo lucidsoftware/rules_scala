@@ -43,6 +43,7 @@ def phase_zinc_compile(ctx, g):
     args.add_all("--compiler_classpath", g.classpaths.compiler)
     args.add_all("--classpath", g.classpaths.compile)
     args.add_all(common_scalacopts, format_each = "--compiler_option=%s")
+    args.add_all("--excluded_dependency_contexts", toolchain.deps_configuration.exclude_contexts)
     args.add_all(javacopts, format_each = "--java_compiler_option=%s")
     args.add(ctx.label, format = "--label=%s")
     args.add("--main_manifest", mains_file)
@@ -94,6 +95,11 @@ def phase_zinc_compile(ctx, g):
     # todo: different execution path for nosrc jar?
     ctx.actions.run(
         arguments = [jvm_flag_args, args],
+        # Since Scala 3.10, the compiler converts the names of JARs on the compile classpath to `java.nio.file.Path`s,
+        # which fails for names unrepresentable in the JVM's encoding. The JVM's encoding is derived from the locale,
+        # which is often non-Unicode in Bazel's sandboxes and on remote executor. This can't be overridden with a
+        # system property, so we set it to UTF-8 here via an environment variable.
+        env = {"LC_ALL": "C.UTF-8"},
         executable = worker.files_to_run,
         execution_requirements = execution_requirements_tags,
         inputs = inputs,

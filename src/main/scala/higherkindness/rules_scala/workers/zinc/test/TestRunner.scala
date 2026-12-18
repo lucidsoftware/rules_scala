@@ -21,6 +21,7 @@ import scala.concurrent.Await
 import scala.concurrent.duration.Duration
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
+import scala.util.control.NonFatal
 
 object TestRunner {
   private sealed abstract class Isolation(val level: String)
@@ -232,7 +233,7 @@ object TestRunner {
             Duration.Inf,
           )
         } catch {
-          case e: Throwable =>
+          case NonFatal(e) =>
             e.printStackTrace()
             false
         }

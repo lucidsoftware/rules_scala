@@ -60,10 +60,16 @@ def _format_jacoco_metadata_file(runfiles_enabled, workspace_prefix, metadata_fi
 
 # This is from the Starlark Java builtins in Bazel
 def _format_classpath_entry(runfiles_enabled, workspace_prefix, file):
+    runfiles_path = file.short_path if paths.is_absolute(file.short_path) else paths.normalize(workspace_prefix + file.short_path)
     if runfiles_enabled:
-        return "${RUNPATH}" + file.short_path
+        # This entry is expanded inside double quotes, without invoking a shell command.
+        escaped_path = runfiles_path.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`")
+        return ("" if paths.is_absolute(runfiles_path) else "${JAVA_RUNFILES}/") + escaped_path
 
-    return "$(rlocation " + paths.normalize(workspace_prefix + file.short_path) + ")"
+    # Preserve the usual unquoted spelling for consumers that parse this assignment.
+    if any([c in runfiles_path for c in " \t\n\\\"'$`;&|()<>{}*?[]!#~".elems()]):
+        runfiles_path = shell.quote(runfiles_path)
+    return "$(rlocation " + runfiles_path + ")"
 
 def _format_javabin(java_executable, workspace_prefix, runfiles_enabled):
     if not paths.is_absolute(java_executable):
@@ -97,8 +103,9 @@ def write_launcher(
     workspace_name = ctx.workspace_name
     workspace_prefix = workspace_name + ("/" if workspace_name else "")
 
-    # TODO: can we get this info?
-    # runfiles_enabled = ctx.configuration.runfiles_enabled()
+    # Bazel's configuration.runfiles_enabled is restricted to built-in rules.
+    # Select the classpath fast path in the launcher, where the runfiles tree is known.
+    # Keep other runfile lookups using rlocation in either mode.
     runfiles_enabled = False
 
     # See https://bazel.build/extending/config#accessing-attributes-with-transitions:
@@ -117,9 +124,16 @@ def write_launcher(
         format_joined = "\"%s\"",
         allow_closure = True,
     )
+    template_dict.add_joined(
+        "%directory_classpath%",
+        runtime_classpath,
+        map_each = lambda file: _format_classpath_entry(True, workspace_prefix, file),
+        join_with = ctx.configuration.host_path_separator,
+        format_joined = "\"%s\"",
+        allow_closure = True,
+    )
 
     base_substitutions = {
-        "%runfiles_manifest_only%": "1" if runfiles_enabled else "",
         "%workspace_prefix%": workspace_prefix,
         "%javabin%": "{}\n{}".format(_format_javabin(java_executable, workspace_prefix, runfiles_enabled), extra),
         "%needs_runfiles%": "0" if paths.is_absolute(java_runtime_info.java_executable_exec_path) else "1",
